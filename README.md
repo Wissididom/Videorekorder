@@ -19,11 +19,12 @@ npm test
 
 ## Features
 
-- Guide for 18 public German channels, with search
+- Guide for 17 public German channels, with search
 - Record single programmes, every episode of a series, or a time span
 - Record programmes **from the beginning after they have started**, as far back as the broadcaster's stream allows
 - Recordings survive stream drop-outs and server restarts, and follow schedule changes in the guide
 - Old recordings are deleted automatically, unless marked “Keep”
+- Optional push notifications when a recording fails
 - Optional login, for use from other devices
 - Watch in the browser or download, in original quality (nothing is re-encoded)
 
@@ -69,6 +70,18 @@ example). It is found automatically, and its `type` can be used in `channels.jso
 The connection is not encrypted. That is acceptable in a home network, but don't forward the port to the internet:
 use a VPN, or a reverse proxy with HTTPS that sets `X-Forwarded-Proto`. Five wrong passwords lock an address out for a
 minute; behind a proxy, all visitors share one address.
+
+## Notifications
+
+Get a push message when a recording failed or is incomplete, through the free service [ntfy](https://ntfy.sh):
+
+1. Install the ntfy app and subscribe to a topic with a long random name. Whoever knows the name can read along, and the
+   messages (programme, channel, time, reason) pass through ntfy's servers, unless you host your own.
+2. Add the topic to `config/settings.local.json`, which git ignores: `{ "notifyUrl": "https://ntfy.sh/<topic>" }`
+3. `npm run test-notification`, then restart the server.
+
+Without internet, messages are sent once it is back. If the recorder is switched off, you only hear about missed
+recordings once it runs again.
 
 ## Running it on a Raspberry Pi
 
@@ -146,6 +159,7 @@ src/sources/       ways to receive video (one file each)
 src/recorder.ts    ffmpeg handling: capture, resume, join
 src/scheduler.ts   what is recorded when, series rules
 src/guide.ts       programme guide storage and matching; xmltv.ts parses it
+src/notifier.ts    push messages
 src/auth.ts        password and sessions
 src/server.ts      HTTP API; public/ is the web interface
 ```

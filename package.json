@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "set-password": "node scripts/set-password.ts",
+    "test-notification": "node scripts/test-notification.ts",
     "check": "node scripts/check-channels.ts",
     "test": "node --test 'test/*.test.ts'"
   }

@@ -126,10 +126,10 @@ test('databases of the first version are upgraded without losing recordings', (t
   const dir = temporaryDir(t);
   openDatabase(dir).close();
   const old = new DatabaseSync(join(dir, 'videorekorder.db'));
-  old.exec(`ALTER TABLE recordings DROP COLUMN keep; DROP TABLE sessions;
+  old.exec(`ALTER TABLE recordings DROP COLUMN keep; ALTER TABLE recordings DROP COLUMN notify; DROP TABLE sessions;
     INSERT INTO recordings (channel_id, channel_name, title, subtitle, description, image, start, stop, rec_from, rec_to)
     VALUES ('a', 'a', 'Old one', '', '', '', 1, 2, 1, 2)`);
   old.close();
   const { scheduler } = create({}, dir);
-  assert.deepEqual(scheduler.recordings().map((r) => [r.title, r.keep]), [['Old one', 0]]);
+  assert.deepEqual(scheduler.recordings().map((r) => [r.title, r.keep, r.notify]), [['Old one', 0, 0]]);
 });

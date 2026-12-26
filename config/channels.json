@@ -9,7 +9,6 @@
     {"id": "arte", "name": "ARTE", "epgId": "ARTE.de", "rewindMinutes": 25, "source": {"type": "hls", "url": "https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8"}},
     {"id": "kika", "name": "KiKA", "epgId": "KIKA.de", "rewindMinutes": 80, "source": {"type": "hls", "url": "https://kikageohls.akamaized.net/hls/live/2022693/livetvkika_de/master.m3u8"}},
     {"id": "one", "name": "ONE", "epgId": "ONE.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://mcdn-one.ard.de/ardone/hls/master.m3u8"}},
-    {"id": "tagesschau24", "name": "tagesschau24", "epgId": "tagesschau24.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8"}},
     {"id": "ardalpha", "name": "ARD alpha", "epgId": "ARD.alpha.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8"}},
     {"id": "br", "name": "BR Fernsehen", "epgId": "BR.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://mcdn.br.de/br/fs/bfs_sued/hls/de/master.m3u8"}},
     {"id": "hr", "name": "hr-fernsehen", "epgId": "HR.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://hrhls.akamaized.net/hls/live/2024525/hrhls/index.m3u8"}},

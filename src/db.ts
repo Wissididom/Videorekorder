@@ -24,6 +24,8 @@ export interface Recording {
   rule_id: number | null;
   /** 1 if exempt from automatic deletion. */
   keep: number;
+  /** 1 while a message about a problem still has to be sent. */
+  notify: number;
 }
 
 export interface Rule { id: number; title: string; channel_id: string }
@@ -55,14 +57,16 @@ export function openDatabase(dataDir: string): DatabaseSync {
       title TEXT NOT NULL, subtitle TEXT NOT NULL, description TEXT NOT NULL, image TEXT NOT NULL,
       start INTEGER NOT NULL, stop INTEGER NOT NULL, rec_from INTEGER NOT NULL, rec_to INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'scheduled', file TEXT, size INTEGER NOT NULL DEFAULT 0,
-      error TEXT, rule_id INTEGER, keep INTEGER NOT NULL DEFAULT 0, UNIQUE (channel_id, start)
+      error TEXT, rule_id INTEGER, keep INTEGER NOT NULL DEFAULT 0,
+      notify INTEGER NOT NULL DEFAULT 0, UNIQUE (channel_id, start)
     );
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
   `);
-  // Databases created by the first version lack this column.
-  if (!db.prepare('PRAGMA table_info(recordings)').all().some((column) => column.name === 'keep')) {
-    db.exec('ALTER TABLE recordings ADD COLUMN keep INTEGER NOT NULL DEFAULT 0');
+  // Databases created by earlier versions lack these columns.
+  const columns = new Set(db.prepare('PRAGMA table_info(recordings)').all().map((column) => column.name));
+  for (const column of ['keep', 'notify']) {
+    if (!columns.has(column)) db.exec(`ALTER TABLE recordings ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   }
   return db;
 }

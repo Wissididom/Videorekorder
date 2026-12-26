@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ChannelList, Settings } from './config.ts';
 import type { Recording, Rule } from './db.ts';
 import type { ChannelProgramme, Guide } from './guide.ts';
+import { notify, problemMessage } from './notifier.ts';
 import { finish, record, workDirOf } from './recorder.ts';
 
 const MINUTE = 60_000;
@@ -20,6 +21,8 @@ export class Scheduler {
   #active = new Map<number, { controller: AbortController; finished: Promise<void> }>();
   #timer: NodeJS.Timeout | undefined;
   #cleanupTimer: NodeJS.Timeout | undefined;
+  #notifyTimer: NodeJS.Timeout | undefined;
+  #notifying = false;
 
   constructor(db: DatabaseSync, guide: Guide, channels: ChannelList, settings: Settings) {
     this.#db = db;
@@ -34,12 +37,15 @@ export class Scheduler {
     this.tick();
     this.#timer = setInterval(() => this.tick(), 5000);
     void this.deleteExpired();
+    void this.sendNotifications();
+    this.#notifyTimer = setInterval(() => this.sendNotifications(), MINUTE);
     this.#cleanupTimer = setInterval(() => this.deleteExpired(), 60 * MINUTE);
   }
 
   async shutdown(): Promise<void> {
     clearInterval(this.#timer);
     clearInterval(this.#cleanupTimer);
+    clearInterval(this.#notifyTimer);
     for (const job of this.#active.values()) job.controller.abort('shutdown' satisfies StopReason);
     await Promise.all([...this.#active.values()].map((job) => job.finished));
   }
@@ -65,6 +71,7 @@ export class Scheduler {
         .catch((error: Error) => {
           console.error(`Recording ${recording.id} failed:`, error);
           this.#update(recording.id, 'failed', error.message);
+          this.#reportProblem(recording.id);
         })
         .finally(() => this.#active.delete(recording.id));
       this.#active.set(recording.id, { controller, finished });
@@ -73,7 +80,7 @@ export class Scheduler {
 
   async #run(recording: Recording, signal: AbortSignal): Promise<void> {
     const channel = this.#channels.get(recording.channel_id);
-    if (!channel) return this.#update(recording.id, 'failed', 'The channel is no longer configured');
+    if (!channel) throw new Error('The channel is no longer configured');
     this.#update(recording.id, 'recording', null);
     console.log(`Recording ${recording.id} started: ${channel.name}, ${recording.title}`);
     const error = await record(recording, channel, this.#channels.sourceType(channel), this.#settings, signal);
@@ -85,6 +92,33 @@ export class Scheduler {
     this.#db.prepare('UPDATE recordings SET status = ?, file = ?, size = ?, error = ? WHERE id = ?')
       .run(result.status, result.file, result.size, result.error, recording.id);
     console.log(`Recording ${recording.id} ${result.status}${result.error ? `: ${result.error}` : ''}`);
+    // Whoever stops a recording early knows that it is incomplete.
+    if (result.status === 'failed' || (result.status === 'partial' && reason !== 'stop')) this.#reportProblem(recording.id);
+  }
+
+  #reportProblem(id: number): void {
+    if (!this.#settings.notifyUrl) return;
+    this.#db.prepare('UPDATE recordings SET notify = 1 WHERE id = ?').run(id);
+    void this.sendNotifications();
+  }
+
+  /** Unsent messages stay marked and are retried: what broke a recording is often the internet connection. */
+  async sendNotifications(): Promise<void> {
+    const url = this.#settings.notifyUrl;
+    if (!url || this.#notifying) return;
+    this.#notifying = true;
+    try {
+      const next = this.#db.prepare('SELECT * FROM recordings WHERE notify = 1 ORDER BY id LIMIT 1');
+      for (let r = next.get(); r; r = next.get()) {
+        const recording = r as unknown as Recording;
+        await notify(url, problemMessage(recording));
+        this.#db.prepare('UPDATE recordings SET notify = 0 WHERE id = ?').run(recording.id);
+      }
+    } catch (error) {
+      console.error(`Notification not sent, trying again in a minute: ${(error as Error).message}`);
+    } finally {
+      this.#notifying = false;
+    }
   }
 
   #update(id: number, status: Recording['status'], error: string | null): void {

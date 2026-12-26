@@ -2,6 +2,7 @@ import { existsSync, readFileSync, watchFile } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseM3u, type PlaylistConfig } from './m3u.ts';
+import { validateNotifyUrl } from './notifier.ts';
 import type { Channel, SourceType } from './sources/types.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
@@ -18,6 +19,8 @@ export interface Settings {
   minFreeDiskGB: number;
   /** Recordings are deleted this many days after broadcast. 0 or missing: never. */
   deleteAfterDays?: number;
+  /** ntfy topic that is told about failed and incomplete recordings. Missing: no notifications. */
+  notifyUrl?: string;
   epg: { refreshHours: number; xmltv: string[] };
 }
 
@@ -28,6 +31,7 @@ export function loadSettings(configDir = resolve(ROOT, 'config')): Settings {
   const settings = { ...read('settings.json'), ...local } as Settings;
   const days = settings.deleteAfterDays ?? 0;
   if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings: "deleteAfterDays" must be a number, 0 for never');
+  if (settings.notifyUrl) validateNotifyUrl(settings.notifyUrl);
   settings.dataDir = resolve(ROOT, settings.dataDir);
   settings.recordingsDir = resolve(ROOT, settings.recordingsDir);
   return settings;
