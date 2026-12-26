@@ -370,7 +370,18 @@ dialog.onclose = () => {
   stopVideo();
   dialog.replaceChildren();
 };
-dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+// Clicking next to a dialog closes it. Its margin also counts as the dialog itself, hence the comparison of positions,
+// and a press that began inside (selecting text) doesn't count. Forms stay open, to not lose what was entered.
+const isOutside = (event) => {
+  const box = dialog.getBoundingClientRect();
+  return event.target === dialog
+    && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+};
+let pressedOutside = false;
+dialog.onpointerdown = (event) => { pressedOutside = isOutside(event); };
+dialog.onclick = (event) => {
+  if (pressedOutside && isOutside(event) && !dialog.querySelector('form')) dialog.close();
+};
 addEventListener('hashchange', render);
 render();
 setInterval(updateNow, 10_000);
