@@ -1,4 +1,4 @@
-/** Live view: passes a sender on to the browser as an endless MP4, without converting it. */
+/** Live view: passes a sender on to the browser as an endless MP4, without converting the picture. */
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
@@ -26,9 +26,10 @@ export async function preview(channel: Channel, source: SourceType, maxHeight: n
 
     const child = spawn('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-nostdin', ...input.inputArgs,
-      '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy',
-      // Without the explicit filter, ffmpeg gives up after the first fragment of most senders.
-      '-bsf:a', 'aac_adtstoasc', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1',
+      // The picture is passed on as it is. The sound is encoded anew: browsers need its description in the
+      // header, which ffmpeg doesn't know in time when copying, and tuners may deliver MP2 or AC-3.
+      '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ac', '2',
+      '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1',
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
     let problem = '';
     child.stderr.on('data', (d) => (problem = (problem + d).slice(-500)));

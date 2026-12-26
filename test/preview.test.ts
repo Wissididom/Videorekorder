@@ -19,7 +19,7 @@ test('live view streams MP4, stops with the viewer, and reports problems', async
     if (request.url === '/off') return void response.writeHead(404).end();
     watching++;
     const encoder = spawn('ffmpeg', ['-v', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=25', '-f', 'lavfi', '-i', 'sine',
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'aac', '-f', 'mpegts', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-c:a', 'mp2', '-f', 'mpegts', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'] });
     encoder.stdout.pipe(response);
     response.on('close', () => { watching--; encoder.kill('SIGKILL'); });
   }).listen(0, '127.0.0.1');
@@ -43,8 +43,12 @@ test('live view streams MP4, stops with the viewer, and reports problems', async
   const chunks: Uint8Array[] = [];
   const reader = response.body!.getReader();
   for (const end = Date.now() + 5000; Date.now() < end;) chunks.push((await reader.read()).value!);
-  const probe = spawnSync('ffprobe', ['-v', 'quiet', '-show_entries', 'packet=codec_type,pts_time', '-of', 'json', '-'], { input: Buffer.concat(chunks) });
-  const packets = JSON.parse(String(probe.stdout)).packets as { codec_type: string; pts_time: string }[];
+  const probe = spawnSync('ffprobe', ['-v', 'quiet', '-show_entries', 'packet=codec_type,pts_time:stream=codec_name,extradata_size', '-of', 'json', '-'], { input: Buffer.concat(chunks) });
+  const { packets, streams } = JSON.parse(String(probe.stdout)) as {
+    packets: { codec_type: string; pts_time: string }[]; streams: { codec_name: string; extradata_size?: number }[];
+  };
+  // Browsers ignore sound that is not described in the header, and most don't know the MP2 of this tuner.
+  assert.deepEqual(streams.map((s) => [s.codec_name, (s.extradata_size ?? 0) > 0]), [['h264', true], ['aac', true]]);
   for (const type of ['video', 'audio']) {
     const last = Math.max(0, ...packets.filter((p) => p.codec_type === type).map((p) => Number(p.pts_time)));
     assert.ok(last > 2, `${type} ends after ${last} s`);
