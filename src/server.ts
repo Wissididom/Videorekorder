@@ -126,6 +126,7 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
         return json({
           guideUpdated: guide.lastRefresh,
           hasLogin: auth.hasPassword,
+          askForPictures: settings.pictures === 'ask',
           channels: channels.all.map((c) => ({
             id: c.id, name: c.name, rewindMinutes: c.rewindMinutes ?? 0, hasGuide: matched.has(c.id),
           })),

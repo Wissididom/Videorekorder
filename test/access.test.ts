@@ -119,6 +119,8 @@ test('settings.local.json overrides single settings', (t) => {
   assert.equal(loadSettings(dir).host, '127.0.0.1');
   writeFileSync(join(dir, 'settings.local.json'), '{ "host": "0.0.0.0", "recordingsDir": "/mnt/x" }');
   const { host, port, recordingsDir } = loadSettings(dir);
+  writeFileSync(join(dir, 'settings.local.json'), '{ "pictures": "aks" }');
+  assert.throws(() => loadSettings(dir), /"pictures" must be/);
   assert.deepEqual([host, port, recordingsDir], ['0.0.0.0', 1, '/mnt/x']);
 });
 

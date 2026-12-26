@@ -144,8 +144,9 @@ Then open `http://<address of the Pi>:8080`.
 ## Settings
 
 `config/settings.json`, or `config/settings.local.json` for this machine only: port, folders, maximum picture height, minutes recorded before and after a programme,
-the XMLTV guide URLs, and `deleteAfterDays`: how long after broadcast a recording is deleted, 0 for never. Changes need a
-restart. Several guides can be listed.
+the XMLTV guide URLs, and `deleteAfterDays`: how long after broadcast a recording is deleted, 0 for never. With
+`"pictures": "ask"`, a programme's picture is only fetched from the guide's provider after a click on "Show picture", instead
+of whenever its details are opened (`"auto"`). Changes need a restart. Several guides can be listed.
 
 ## Limits
 

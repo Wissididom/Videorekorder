@@ -10,6 +10,7 @@ const dialog = $('#dialog');
 let channels = [];
 let recordings = [];
 let guideUpdated = 0;
+let askForPictures = false;
 let day = startOfDay(0);
 
 /** Builds an element. Text always goes through textContent, so guide data cannot inject HTML. */
@@ -178,6 +179,20 @@ function updateNow() {
   for (const show of document.querySelectorAll('.show')) show.classList.toggle('past', Number(show.dataset.stop) < now);
 }
 
+/** The picture of a programme, or a button that loads it, depending on the settings. */
+function picture(p) {
+  const image = () => h('img', {
+    src: `/api/channels/${encodeURIComponent(p.channelId)}/programmes/${p.start}/image`,
+    alt: '',
+    onerror() { this.replaceWith(askForPictures ? h('p', { className: 'muted', textContent: 'The picture could not be loaded.' }) : ''); },
+  });
+  if (!askForPictures) return image();
+  return h('div', { className: 'actions' }, h('button', {
+    textContent: 'Show picture', title: 'The recorder fetches it from the provider of the programme guide',
+    onclick() { this.parentElement.replaceWith(image()); },
+  }));
+}
+
 async function openProgramme(p) {
   try {
     recordings = await api('recordings'); // may have started or finished since the page was drawn
@@ -201,7 +216,7 @@ async function openProgramme(p) {
     p.subtitle && h('div', { textContent: p.subtitle }),
     h('div', { className: 'muted', textContent:
       [channel.name, `${date(p.start)}, ${time(p.start)}–${time(p.stop)}`, p.category, p.episode].filter(Boolean).join(' · ') }),
-    p.image && h('img', { src: `/api/channels/${encodeURIComponent(p.channelId)}/programmes/${p.start}/image`, alt: '', onerror() { this.remove(); } }),
+    p.image && picture(p),
     hint && h('p', { className: 'muted', textContent: hint }),
     h('div', { className: 'actions' },
       p.start <= now && p.stop > now && h('button', { textContent: 'Watch live', onclick: () => openLive(channel, p) }),
@@ -350,7 +365,7 @@ async function render() {
   for (const link of document.querySelectorAll('nav a')) link.classList.toggle('current', link.hash === `#${name}`);
   try {
     const [info, list] = await Promise.all([api('channels'), api('recordings')]);
-    ({ channels, guideUpdated } = info);
+    ({ channels, guideUpdated, askForPictures } = info);
     $('#logout').hidden = !info.hasLogin;
     recordings = list;
     if (name === 'recordings') recordingsView();

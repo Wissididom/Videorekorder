@@ -19,6 +19,8 @@ export interface Settings {
   minFreeDiskGB: number;
   /** Recordings are deleted this many days after broadcast. 0 or missing: never. */
   deleteAfterDays?: number;
+  /** Programme pictures: load them with the details ("auto", the default), or only on a click ("ask"). */
+  pictures?: 'auto' | 'ask';
   /** ntfy topic that is told about failed and incomplete recordings. Missing: no notifications. */
   notifyUrl?: string;
   /** ntfy access token, only needed for protected topics or if anonymous messages are refused. */
@@ -33,6 +35,7 @@ export function loadSettings(configDir = resolve(ROOT, 'config')): Settings {
   const settings = { ...read('settings.json'), ...local } as Settings;
   const days = settings.deleteAfterDays ?? 0;
   if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings: "deleteAfterDays" must be a number, 0 for never');
+  if (!['auto', 'ask'].includes(settings.pictures ?? 'auto')) throw new Error('settings: "pictures" must be "auto" or "ask"');
   if (settings.notifyUrl) validateNotifyUrl(settings.notifyUrl);
   if (settings.notifyToken !== undefined && !/^[\w-]+$/.test(settings.notifyToken)) {
     throw new Error('settings: "notifyToken" must be an ntfy access token like tk_...');
