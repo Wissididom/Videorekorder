@@ -64,15 +64,67 @@ example). It is found automatically, and its `type` can be used in `channels.jso
 ## Using it from other devices
 
 1. `npm run set-password` (add `-- --remove` to remove it again). This also logs out all devices.
-2. Set `"host": "0.0.0.0"` in `config/settings.json` and restart. Without a password the server refuses to start this way.
+2. Create `config/settings.local.json` with `{ "host": "0.0.0.0" }` and restart. Without a password the server refuses to start this way.
 
 The connection is not encrypted. That is acceptable in a home network, but don't forward the port to the internet:
 use a VPN, or a reverse proxy with HTTPS that sets `X-Forwarded-Proto`. Five wrong passwords lock an address out for a
 minute; behind a proxy, all visitors share one address.
 
+## Running it on a Raspberry Pi
+
+An always-on device can record at night. Needs a Pi with at least 1 GB of memory (3, 4 or 5) and the **64-bit** Raspberry
+Pi OS. Not yet tested on a real Pi. The same steps work on other Debian or Ubuntu machines.
+
+1. Install Node.js and ffmpeg. The Node.js version that comes with the system may be too old:
+
+   ```sh
+   curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+   sudo apt install -y nodejs ffmpeg git
+   ```
+
+2. Get the project and check that the senders work. As long as the repository is private, the Pi needs its own access:
+   run `ssh-keygen -t ed25519` and add `~/.ssh/id_ed25519.pub` as a read-only deploy key in the GitHub repository settings.
+
+   ```sh
+   git clone git@github.com:Wissididom/Videorekorder.git ~/videorekorder
+   cd ~/videorekorder
+   npm run check
+   ```
+
+3. Attach a USB drive for the recordings, since they would soon fill and wear out an SD card. Mount it permanently
+   through `/etc/fstab` (with `nofail`, so the Pi still boots without it), here at `/mnt/recordings`, and make it
+   writable for your user.
+
+4. Create `config/settings.local.json`. It overrides `settings.json` on this machine and is ignored by git:
+
+   ```json
+   { "host": "0.0.0.0", "recordingsDir": "/mnt/recordings" }
+   ```
+
+5. Set a password: `npm run set-password`
+
+6. Install the service from [`deploy/videorekorder.service`](deploy/videorekorder.service). This fills in your user and
+   folder. If you use a different drive or none, adjust or remove the `RequiresMountsFor` line first.
+
+   ```sh
+   sed "s|/home/pi/videorekorder|$PWD|; s|^User=pi|User=$USER|" deploy/videorekorder.service \
+     | sudo tee /etc/systemd/system/videorekorder.service
+   sudo systemctl enable systemd-time-wait-sync   # a Pi has no clock of its own, so wait for the right time
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now videorekorder
+   ```
+
+Then open `http://<address of the Pi>:8080`.
+
+| | |
+|---|---|
+| Status and log | `systemctl status videorekorder`, `journalctl -u videorekorder -f` |
+| Update | `git pull && sudo systemctl restart videorekorder` |
+| Move existing recordings here | With both servers stopped, copy the contents of `data/` and `recordings/` |
+
 ## Settings
 
-`config/settings.json`: port, folders, maximum picture height, minutes recorded before and after a programme,
+`config/settings.json`, or `config/settings.local.json` for this machine only: port, folders, maximum picture height, minutes recorded before and after a programme,
 the XMLTV guide URLs, and `deleteAfterDays`: how long after broadcast a recording is deleted, 0 for never. Changes need a
 restart. Several guides can be listed.
 
@@ -89,6 +141,7 @@ restart. Several guides can be listed.
 
 ```
 config/            senders and settings
+deploy/            example systemd service
 src/sources/       ways to receive video (one file each)
 src/recorder.ts    ffmpeg handling: capture, resume, join
 src/scheduler.ts   what is recorded when, series rules

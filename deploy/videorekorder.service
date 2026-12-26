@@ -1,0 +1,24 @@
+# Example systemd service. See "Running it on a Raspberry Pi" in the README.
+[Unit]
+Description=Videorekorder
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+# Don't start without the recordings drive, or recordings would land on the SD card.
+RequiresMountsFor=/mnt/recordings
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/videorekorder
+ExecStart=/usr/bin/node src/main.ts
+Restart=on-failure
+RestartSec=10
+# Lets the server end its ffmpeg processes itself, so interrupted recordings can be continued.
+KillMode=mixed
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

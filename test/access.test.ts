@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Auth } from '../src/auth.ts';
-import type { ChannelList, Settings } from '../src/config.ts';
+import { loadSettings, type ChannelList, type Settings } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import { Guide } from '../src/guide.ts';
 import { Scheduler } from '../src/scheduler.ts';
@@ -111,6 +111,15 @@ test('old recordings are deleted, except kept, recent and unfinished ones', asyn
   scheduler.setKeep(scheduler.recordings().find((r) => r.title === 'kept')!.id, false);
   await scheduler.deleteExpired();
   assert.deepEqual(left(), ['recent', 'running']);
+});
+
+test('settings.local.json overrides single settings', (t) => {
+  const dir = temporaryDir(t);
+  writeFileSync(join(dir, 'settings.json'), '{ "host": "127.0.0.1", "port": 1, "dataDir": "data", "recordingsDir": "recordings" }');
+  assert.equal(loadSettings(dir).host, '127.0.0.1');
+  writeFileSync(join(dir, 'settings.local.json'), '{ "host": "0.0.0.0", "recordingsDir": "/mnt/x" }');
+  const { host, port, recordingsDir } = loadSettings(dir);
+  assert.deepEqual([host, port, recordingsDir], ['0.0.0.0', 1, '/mnt/x']);
 });
 
 test('databases of the first version are upgraded without losing recordings', (t) => {

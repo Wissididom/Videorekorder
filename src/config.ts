@@ -1,4 +1,4 @@
-import { readFileSync, watchFile } from 'node:fs';
+import { existsSync, readFileSync, watchFile } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseM3u, type PlaylistConfig } from './m3u.ts';
@@ -21,10 +21,13 @@ export interface Settings {
   epg: { refreshHours: number; xmltv: string[] };
 }
 
-export function loadSettings(): Settings {
-  const settings = JSON.parse(readFileSync(resolve(ROOT, 'config/settings.json'), 'utf8')) as Settings;
+/** config/settings.json, overridden by the optional settings.local.json of this machine. */
+export function loadSettings(configDir = resolve(ROOT, 'config')): Settings {
+  const read = (name: string) => JSON.parse(readFileSync(resolve(configDir, name), 'utf8')) as Partial<Settings>;
+  const local = existsSync(resolve(configDir, 'settings.local.json')) ? read('settings.local.json') : {};
+  const settings = { ...read('settings.json'), ...local } as Settings;
   const days = settings.deleteAfterDays ?? 0;
-  if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings.json: "deleteAfterDays" must be a number, 0 for never');
+  if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings: "deleteAfterDays" must be a number, 0 for never');
   settings.dataDir = resolve(ROOT, settings.dataDir);
   settings.recordingsDir = resolve(ROOT, settings.recordingsDir);
   return settings;
