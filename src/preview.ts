@@ -9,6 +9,8 @@ import type { Channel, SourceType } from './sources/types.ts';
 const MAX_VIEWERS = 5;
 /** Enough for a preview, and gentler on the network than Full HD. */
 const MAX_HEIGHT = 720;
+/** Starting this far back gives the player a reserve. Right at the live edge, playback stutters. */
+const RESERVE_MS = 30_000;
 let viewers = 0;
 
 export class PreviewError extends Error {}
@@ -20,7 +22,7 @@ export async function preview(channel: Channel, source: SourceType, maxHeight: n
   let workDir: string | undefined;
   try {
     workDir = await mkdtemp(join(tmpdir(), 'videorekorder-live-'));
-    const input = await source.open(channel.source, { from: Date.now(), maxHeight: Math.min(maxHeight, MAX_HEIGHT), workDir })
+    const input = await source.open(channel.source, { from: Date.now() - RESERVE_MS, maxHeight: Math.min(maxHeight, MAX_HEIGHT), workDir })
       .catch((error: Error) => { throw new PreviewError(`${channel.name} is not available: ${error.message}`); });
     if (response.destroyed) return;
 

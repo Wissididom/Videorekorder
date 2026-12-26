@@ -150,7 +150,7 @@ restart. Several guides can be listed.
 
 - Broadcasters black out some films and sports in their livestreams ("Aus rechtlichen Gründen …"). The recording then
   contains that notice. Only a tuner helps.
-- The live view is a separate connection. With a tuner it may occupy a second one, and MPEG-2 channels can't be shown.
+- The live view runs about half a minute behind, so that it plays smoothly. It is a separate connection. With a tuner it may occupy a second one, and MPEG-2 channels can't be shown.
 - Some streams only work from within Germany.
 - The guide comes from epgshare01.online, a third party that covers about three days ahead.
 - Expect roughly 1.5 to 2.5 GB per hour.
