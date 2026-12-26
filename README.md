@@ -19,6 +19,8 @@ npm test
 - Record single programmes, every episode of a series, or a time span
 - Record programmes **from the beginning after they have started**, as far back as the broadcaster's stream allows
 - Recordings survive stream drop-outs and server restarts, and follow schedule changes in the guide
+- Old recordings are deleted automatically, unless marked “Keep”
+- Optional login, for use from other devices
 - Watch in the browser or download, in original quality (nothing is re-encoded)
 
 ## Adding a sender
@@ -55,19 +57,28 @@ download and watch in a player like VLC. This path has only been tested against 
 Add a file to `src/sources/` with a default export implementing `SourceType` (see `types.ts`; `stream.ts` is a short
 example). It is found automatically, and its `type` can be used in `channels.json` after a restart.
 
+## Using it from other devices
+
+1. `npm run set-password` (add `-- --remove` to remove it again). This also logs out all devices.
+2. Set `"host": "0.0.0.0"` in `config/settings.json` and restart. Without a password the server refuses to start this way.
+
+The connection is not encrypted. That is acceptable in a home network, but don't forward the port to the internet:
+use a VPN, or a reverse proxy with HTTPS that sets `X-Forwarded-Proto`. Five wrong passwords lock an address out for a
+minute; behind a proxy, all visitors share one address.
+
 ## Settings
 
-`config/settings.json`: port, folders, maximum picture height, minutes recorded before and after a programme, and
-the XMLTV guide URLs. Several guides can be listed.
+`config/settings.json`: port, folders, maximum picture height, minutes recorded before and after a programme,
+the XMLTV guide URLs, and `deleteAfterDays`: how long after broadcast a recording is deleted, 0 for never. Changes need a
+restart. Several guides can be listed.
 
 ## Limits
 
-- There is **no login**. It listens on this computer only; don't set `host` to anything else on an untrusted network.
 - Broadcasters black out some films and sports in their livestreams ("Aus rechtlichen Gründen …"). The recording then
   contains that notice. Only a tuner helps.
 - Some streams only work from within Germany.
 - The guide comes from epgshare01.online, a third party that covers about three days ahead.
-- Expect roughly 1.5 to 2.5 GB per hour. Nothing is deleted automatically.
+- Expect roughly 1.5 to 2.5 GB per hour.
 - Meant for private use on your own machine. Offering it to others as a service is a different legal matter.
 
 ## Layout
@@ -78,5 +89,6 @@ src/sources/       ways to receive video (one file each)
 src/recorder.ts    ffmpeg handling: capture, resume, join
 src/scheduler.ts   what is recorded when, series rules
 src/guide.ts       programme guide storage and matching; xmltv.ts parses it
+src/auth.ts        password and sessions
 src/server.ts      HTTP API; public/ is the web interface
 ```

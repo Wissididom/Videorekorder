@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { Auth } from '../src/auth.ts';
 import type { ChannelList, Settings } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import { Guide } from '../src/guide.ts';
@@ -68,7 +69,7 @@ async function setup(name: string) {
   const db = openDatabase(':memory:');
   const guide = new Guide(db, () => channels.all);
   const create = () => new Scheduler(db, guide, channels, settings);
-  return { channels, guide, settings, create, recordingsDir };
+  return { channels, guide, settings, create, recordingsDir, db };
 }
 
 async function until(condition: () => boolean, ms = 40_000) {
@@ -84,7 +85,7 @@ function duration(file: string): number {
 }
 
 test('records a running programme from its beginning, across a server restart, and serves it', async (t) => {
-  const { channels, guide, settings, create, recordingsDir } = await setup('a');
+  const { channels, guide, settings, create, recordingsDir, db } = await setup('a');
   const start = second(Date.now() - 20_000);
   const stop = start + 30_000;
   guide.import(feed(programme('Show', start, stop)));
@@ -105,7 +106,7 @@ test('records a running programme from its beginning, across a server restart, a
   const seconds = duration(join(recordingsDir, result.file!));
   assert.ok(seconds > 27 && seconds < 35, `expected about 30 s, got ${seconds}`);
 
-  const app = createApp(channels, guide, scheduler, settings).listen(0, '127.0.0.1');
+  const app = createApp(channels, guide, scheduler, settings, new Auth(db, '127.0.0.1')).listen(0, '127.0.0.1');
   t.after(() => { app.closeAllConnections(); app.close(); });
   await once(app, 'listening');
   const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}/api/recordings`;

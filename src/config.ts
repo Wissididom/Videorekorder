@@ -16,11 +16,15 @@ export interface Settings {
   paddingBeforeMinutes: number;
   paddingAfterMinutes: number;
   minFreeDiskGB: number;
+  /** Recordings are deleted this many days after broadcast. 0 or missing: never. */
+  deleteAfterDays?: number;
   epg: { refreshHours: number; xmltv: string[] };
 }
 
 export function loadSettings(): Settings {
   const settings = JSON.parse(readFileSync(resolve(ROOT, 'config/settings.json'), 'utf8')) as Settings;
+  const days = settings.deleteAfterDays ?? 0;
+  if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings.json: "deleteAfterDays" must be a number, 0 for never');
   settings.dataDir = resolve(ROOT, settings.dataDir);
   settings.recordingsDir = resolve(ROOT, settings.recordingsDir);
   return settings;

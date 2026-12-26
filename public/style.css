@@ -11,6 +11,7 @@
   --names: 130px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 h1 { font-size: 18px; margin: 0; }
@@ -29,6 +30,10 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .page { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
 .muted { color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.login { max-width: 340px; margin: 12vh auto; padding: 0 16px; display: grid; gap: 12px; }
+.login label { display: grid; gap: 4px; }
+body.locked nav, body.locked #search { display: none; }
 
 /* Guide */
 .guide { height: 100%; display: flex; flex-direction: column; }

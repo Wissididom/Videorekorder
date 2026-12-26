@@ -43,6 +43,7 @@ function toast(text) {
 async function api(path, method = 'GET', body) {
   const response = await fetch(`/api/${path}`, { method, body: body && JSON.stringify(body) });
   const data = await response.json();
+  if (response.status === 401 && path !== 'login') showLogin();
   if (!response.ok) throw new Error(data.error);
   return data;
 }
@@ -60,6 +61,43 @@ const action = (work, message) => async () => {
 };
 
 const recordingOf = (p) => recordings.find((r) => r.channel_id === p.channelId && r.start === p.start);
+
+// ---------- Login ----------
+
+let locked = false;
+
+function setLocked(value) {
+  locked = value;
+  document.body.classList.toggle('locked', value);
+  if (value) $('#logout').hidden = true;
+}
+
+function showLogin() {
+  if (locked) return; // keep what is being typed
+  setLocked(true);
+  dialog.close();
+  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+  view.replaceChildren(h('form', {
+    className: 'login',
+    onsubmit: async (event) => {
+      event.preventDefault();
+      try {
+        await api('login', 'POST', { password: password.value });
+        setLocked(false);
+        await render();
+      } catch (error) {
+        toast(error.message);
+        password.select();
+      }
+    },
+  }, h('h2', { textContent: 'Log in' }), h('label', {}, 'Password', password), h('button', { className: 'primary', textContent: 'Log in' })));
+  password.focus();
+}
+
+$('#logout').onclick = async () => {
+  await api('logout', 'POST').catch((error) => toast(error.message));
+  await render();
+};
 
 // ---------- Guide ----------
 
@@ -219,11 +257,14 @@ function recordingsView() {
       h('strong', { textContent: fullTitle(r) }),
       h('div', { className: 'muted', textContent: `${r.channel_name} · ${date(r.start)}, ${time(r.start)}–${time(r.stop)}` }),
       h('div', { className: `status ${r.status}`, textContent:
-        [STATUS[r.status], r.size && `${(r.size / 1e9).toFixed(2)} GB`, r.file?.endsWith('.mkv') && 'browsers can’t play this format, download it', r.error].filter(Boolean).join(' · ') })),
+        [STATUS[r.status], r.size && `${(r.size / 1e9).toFixed(2)} GB`, r.file?.endsWith('.mkv') && 'browsers can’t play this format, download it', r.error,
+          r.expires && `Will be deleted on ${date(r.expires)}`, r.keep === 1 && 'Kept until you delete it'].filter(Boolean).join(' · ') })),
     h('div', { className: 'actions' },
       r.file?.endsWith('.mp4') && h('button', { textContent: 'Play', onclick: () => play(r) }),
       r.file && h('a', { className: 'button', textContent: 'Download', href: `/api/recordings/${r.id}/video?download` }),
       r.status === 'recording' && h('button', { textContent: 'Stop and keep', onclick: action(() => api(`recordings/${r.id}/stop`, 'POST')) }),
+      (r.expires || r.keep === 1) && h('button', { textContent: r.keep ? 'Don’t keep' : 'Keep',
+        onclick: action(() => api(`recordings/${r.id}/keep`, 'POST', { keep: !r.keep })) }),
       h('button', { textContent: r.status === 'scheduled' ? 'Cancel' : 'Delete', onclick: () => remove(r) })));
 
   const pending = recordings.filter((r) => ['scheduled', 'recording', 'finishing'].includes(r.status)).reverse();
@@ -250,18 +291,20 @@ async function seriesView() {
 // ---------- Navigation ----------
 
 async function render() {
+  if (locked) return;
   const [name, argument] = (location.hash.slice(1) || 'guide').split('/');
   for (const link of document.querySelectorAll('nav a')) link.classList.toggle('current', link.hash === `#${name}`);
   try {
     const [info, list] = await Promise.all([api('channels'), api('recordings')]);
     ({ channels, guideUpdated } = info);
+    $('#logout').hidden = !info.hasLogin;
     recordings = list;
     if (name === 'recordings') recordingsView();
     else if (name === 'series') await seriesView();
     else if (name === 'search') await searchView(decodeURIComponent(argument ?? ''));
     else await guideView();
   } catch (error) {
-    toast(`Could not load: ${error.message}`);
+    if (!locked) toast(`Could not load: ${error.message}`);
   }
 }
 
@@ -275,5 +318,5 @@ addEventListener('hashchange', render);
 render();
 setInterval(() => {
   const waitingForGuide = !guideUpdated;
-  if (!dialog.open && (waitingForGuide || location.hash === '#recordings')) render();
+  if (!locked && !dialog.open && (waitingForGuide || location.hash === '#recordings')) render();
 }, 5000);

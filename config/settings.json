@@ -7,6 +7,7 @@
   "paddingBeforeMinutes": 2,
   "paddingAfterMinutes": 5,
   "minFreeDiskGB": 2,
+  "deleteAfterDays": 30,
   "epg": {
     "refreshHours": 12,
     "xmltv": ["https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"]

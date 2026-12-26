@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { Auth, isLoopback } from './auth.ts';
 import { ChannelList, loadSettings } from './config.ts';
 import { openDatabase } from './db.ts';
 import { Guide } from './guide.ts';
@@ -17,12 +18,17 @@ for (const tool of ['ffmpeg', 'ffprobe']) {
 const settings = loadSettings();
 mkdirSync(settings.recordingsDir, { recursive: true });
 const db = openDatabase(settings.dataDir);
+const auth = new Auth(db, settings.host);
+if (!auth.hasPassword && !isLoopback(settings.host)) {
+  console.error(`"host" is ${settings.host}, so other devices could reach the recorder. Set a password first: npm run set-password`);
+  process.exit(1);
+}
 const channels = new ChannelList(await loadSourceTypes());
 await channels.load();
 const guide = new Guide(db, () => channels.all);
 const scheduler = new Scheduler(db, guide, channels, settings);
 
-const app = createApp(channels, guide, scheduler, settings);
+const app = createApp(channels, guide, scheduler, settings, auth);
 app.on('error', (error) => {
   console.error(`Cannot listen on ${settings.host}:${settings.port}: ${error.message}`);
   process.exit(1);

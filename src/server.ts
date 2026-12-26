@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import type { Auth } from './auth.ts';
 import { ROOT, type ChannelList, type Settings } from './config.ts';
 import type { Guide } from './guide.ts';
 import { type Scheduler, UserError } from './scheduler.ts';
@@ -54,7 +55,7 @@ async function sendVideo(request: IncomingMessage, response: ServerResponse, pat
   await pipeline(createReadStream(path, { start, end }), response).catch(() => {});
 }
 
-export function createApp(channels: ChannelList, guide: Guide, scheduler: Scheduler, settings: Settings): Server {
+export function createApp(channels: ChannelList, guide: Guide, scheduler: Scheduler, settings: Settings, auth: Auth): Server {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const method = request.method ?? 'GET';
@@ -75,12 +76,23 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
       return;
     }
 
+    // Everything above is the same for everyone; everything below needs a login.
+    if (method === 'POST' && url.pathname === '/api/login') {
+      const { password } = await readJson(request);
+      const result = await auth.login(request, String(password ?? ''));
+      if ('error' in result) return json({ error: result.error }, result.status);
+      response.setHeader('Set-Cookie', result.cookie);
+      return json({});
+    }
+    if (!auth.isAllowed(request)) return json({ error: 'Please log in' }, 401);
+
     const [, resource, id, action] = url.pathname.match(/^\/api\/(\w+)(?:\/(\d+))?(?:\/(\w+))?$/) ?? [];
     switch (`${method} ${resource}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET channels': {
         const matched = guide.epgIds();
         return json({
           guideUpdated: guide.lastRefresh,
+          hasLogin: auth.hasPassword,
           channels: channels.all.map((c) => ({
             id: c.id, name: c.name, rewindMinutes: c.rewindMinutes ?? 0, hasGuide: matched.has(c.id),
           })),
@@ -97,7 +109,7 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
         return json(text.length < 2 ? [] : guide.search(text));
       }
       case 'GET recordings':
-        return json(scheduler.recordings());
+        return json(scheduler.recordings().map((r) => ({ ...r, expires: scheduler.expires(r) })));
       case 'POST recordings': {
         // With a stop time it is a manual recording, otherwise a programme from the guide.
         const { channelId, start, stop, title } = await readJson(request);
@@ -107,6 +119,14 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
       }
       case 'POST recordings/:id/stop':
         scheduler.stop(Number(id));
+        return json({});
+      case 'POST recordings/:id/keep': {
+        const { keep } = await readJson(request);
+        scheduler.setKeep(Number(id), keep === true);
+        return json({});
+      }
+      case 'POST logout':
+        response.setHeader('Set-Cookie', auth.logout(request));
         return json({});
       case 'DELETE recordings/:id':
         await scheduler.remove(Number(id));

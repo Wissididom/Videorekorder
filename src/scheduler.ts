@@ -19,6 +19,7 @@ export class Scheduler {
   #settings: Settings;
   #active = new Map<number, { controller: AbortController; finished: Promise<void> }>();
   #timer: NodeJS.Timeout | undefined;
+  #cleanupTimer: NodeJS.Timeout | undefined;
 
   constructor(db: DatabaseSync, guide: Guide, channels: ChannelList, settings: Settings) {
     this.#db = db;
@@ -32,10 +33,13 @@ export class Scheduler {
     this.#db.exec("UPDATE recordings SET status = 'scheduled' WHERE status IN ('recording', 'finishing')");
     this.tick();
     this.#timer = setInterval(() => this.tick(), 5000);
+    void this.deleteExpired();
+    this.#cleanupTimer = setInterval(() => this.deleteExpired(), 60 * MINUTE);
   }
 
   async shutdown(): Promise<void> {
     clearInterval(this.#timer);
+    clearInterval(this.#cleanupTimer);
     for (const job of this.#active.values()) job.controller.abort('shutdown' satisfies StopReason);
     await Promise.all([...this.#active.values()].map((job) => job.finished));
   }
@@ -149,6 +153,32 @@ export class Scheduler {
     } else {
       this.#db.prepare('DELETE FROM recordings WHERE id = ?').run(id);
     }
+  }
+
+  setKeep(id: number, keep: boolean): void {
+    this.#db.prepare('UPDATE recordings SET keep = ? WHERE id = ?').run(keep ? 1 : 0, id);
+  }
+
+  /** When a recording will be deleted automatically, or null if it won't be. */
+  expires(recording: Recording): number | null {
+    const days = this.#settings.deleteAfterDays ?? 0;
+    if (!days || recording.keep || !['done', 'partial', 'failed'].includes(recording.status)) return null;
+    return recording.stop + days * 24 * 60 * MINUTE;
+  }
+
+  async deleteExpired(): Promise<void> {
+    const now = Date.now();
+    for (const recording of this.recordings()) {
+      const expires = this.expires(recording);
+      if (expires === null || expires > now) continue;
+      try {
+        await this.remove(recording.id);
+        console.log(`Recording ${recording.id} deleted, it was too old: ${recording.title}`);
+      } catch (error) {
+        console.error(`Recording ${recording.id} could not be deleted: ${(error as Error).message}`);
+      }
+    }
+    this.#db.prepare("DELETE FROM recordings WHERE status = 'cancelled' AND stop < ?").run(now);
   }
 
   addRule(title: string, channelId: string): void {
