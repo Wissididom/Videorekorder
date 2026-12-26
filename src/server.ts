@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Auth } from './auth.ts';
 import { ROOT, type ChannelList, type Settings } from './config.ts';
 import type { Guide } from './guide.ts';
+import { fetchImage } from './image.ts';
 import { preview, PreviewError } from './preview.ts';
 import { type Scheduler, UserError } from './scheduler.ts';
 
@@ -14,6 +15,9 @@ const STATIC: Record<string, [file: string, type: string]> = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
+
+/** Makes the browser itself refuse to load anything from other servers. */
+const CONTENT_POLICY = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   let body = '';
@@ -73,7 +77,9 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
     const page = STATIC[url.pathname];
     if (method === 'GET' && page) {
       const content = await readFile(join(ROOT, 'public', page[0]));
-      response.writeHead(200, { 'Content-Type': page[1], 'Cache-Control': 'no-cache' }).end(content);
+      response.writeHead(200, {
+        'Content-Type': page[1], 'Cache-Control': 'no-cache', 'Content-Security-Policy': CONTENT_POLICY, 'Referrer-Policy': 'no-referrer',
+      }).end(content);
       return;
     }
 
@@ -97,6 +103,20 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
         if (!(error instanceof PreviewError) || response.headersSent) throw error;
         return json({ error: error.message }, 503);
       }
+    }
+
+    const [, imageChannel, imageStart] = url.pathname.match(/^\/api\/channels\/([^/]+)\/programmes\/(\d+)\/image$/) ?? [];
+    if (method === 'GET' && imageChannel) {
+      // The address comes from the guide, never from the request, so this can't be used to fetch anything else.
+      const channel = channels.all.find((c) => encodeURIComponent(c.id) === imageChannel);
+      const address = channel && guide.find(channel.id, Number(imageStart))?.image;
+      const image = address ? await fetchImage(address) : null;
+      if (!image) return json({ error: 'No picture' }, 404);
+      response.writeHead(200, {
+        'Content-Type': image.type, 'Content-Length': image.data.length,
+        'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff',
+      }).end(image.data);
+      return;
     }
 
     const [, resource, id, action] = url.pathname.match(/^\/api\/(\w+)(?:\/(\d+))?(?:\/(\w+))?$/) ?? [];

@@ -27,6 +27,7 @@ npm test
 - Old recordings are deleted automatically, unless marked “Keep”
 - Optional push notifications when a recording fails
 - Optional login, for use from other devices
+- Your browser only talks to your own server; programme pictures are fetched by the server too
 - Watch in the browser or download, in original quality (nothing is re-encoded)
 
 ## Adding a sender
@@ -165,6 +166,7 @@ src/sources/       ways to receive video (one file each)
 src/recorder.ts    ffmpeg handling: capture, resume, join
 src/scheduler.ts   what is recorded when, series rules
 src/guide.ts       programme guide storage and matching; xmltv.ts parses it
+src/image.ts       programme pictures
 src/preview.ts     live view
 src/notifier.ts    push messages
 src/auth.ts        password and sessions

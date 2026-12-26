@@ -201,7 +201,7 @@ async function openProgramme(p) {
     p.subtitle && h('div', { textContent: p.subtitle }),
     h('div', { className: 'muted', textContent:
       [channel.name, `${date(p.start)}, ${time(p.start)}–${time(p.stop)}`, p.category, p.episode].filter(Boolean).join(' · ') }),
-    p.image && h('img', { src: p.image, alt: '', referrerPolicy: 'no-referrer', onerror() { this.remove(); } }),
+    p.image && h('img', { src: `/api/channels/${encodeURIComponent(p.channelId)}/programmes/${p.start}/image`, alt: '', onerror() { this.remove(); } }),
     hint && h('p', { className: 'muted', textContent: hint }),
     h('div', { className: 'actions' },
       p.start <= now && p.stop > now && h('button', { textContent: 'Watch live', onclick: () => openLive(channel, p) }),
