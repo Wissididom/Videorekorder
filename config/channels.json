@@ -1,9 +1,9 @@
 {
   "channels": [
     {"id": "daserste", "name": "Das Erste", "epgId": "Das.Erste.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8"}},
-    {"id": "zdf", "name": "ZDF", "epgId": "ZDF.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/high/master.m3u8"}},
-    {"id": "zdfneo", "name": "ZDFneo", "epgId": "ZDFneo.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://zdf-hls-16.akamaized.net/hls/live/2016499/de/high/master.m3u8"}},
-    {"id": "zdfinfo", "name": "ZDFinfo", "epgId": "ZDFinfo.de", "rewindMinutes": 110, "source": {"type": "hls", "url": "https://zdf-hls-17.akamaized.net/hls/live/2016500/de/high/master.m3u8"}},
+    {"id": "zdf", "name": "ZDF", "epgId": "ZDF.de", "rewindMinutes": 170, "source": {"type": "hls", "url": "https://zdf-hls-15.akamaized.net/hls/live/2016498/de/high/master.m3u8"}},
+    {"id": "zdfneo", "name": "ZDFneo", "epgId": "ZDFneo.de", "rewindMinutes": 170, "source": {"type": "hls", "url": "https://zdf-hls-16.akamaized.net/hls/live/2016499/de/high/master.m3u8"}},
+    {"id": "zdfinfo", "name": "ZDFinfo", "epgId": "ZDFinfo.de", "rewindMinutes": 170, "source": {"type": "hls", "url": "https://zdf-hls-17.akamaized.net/hls/live/2016500/de/high/master.m3u8"}},
     {"id": "3sat", "name": "3sat", "epgId": "3sat.de", "rewindMinutes": 25, "source": {"type": "hls", "url": "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/high/master.m3u8"}},
     {"id": "phoenix", "name": "phoenix", "epgId": "PHOENIX.de", "rewindMinutes": 25, "source": {"type": "hls", "url": "https://zdf-hls-19.akamaized.net/hls/live/2016502/de/high/master.m3u8"}},
     {"id": "arte", "name": "ARTE", "epgId": "ARTE.de", "rewindMinutes": 25, "source": {"type": "hls", "url": "https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8"}},
