@@ -1,0 +1,14 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "dataDir": "data",
+  "recordingsDir": "recordings",
+  "maxHeight": 1080,
+  "paddingBeforeMinutes": 2,
+  "paddingAfterMinutes": 5,
+  "minFreeDiskGB": 2,
+  "epg": {
+    "refreshHours": 12,
+    "xmltv": ["https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"]
+  }
+}

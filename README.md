@@ -1,0 +1,82 @@
+# Videorekorder
+
+A self-hosted personal TV recorder in the spirit of youtv.de: browse the programme guide, click a show, watch or
+download it later. Prototype.
+
+## Start
+
+Needs Node.js 24 or newer and `ffmpeg`. There is nothing to install or build.
+
+```sh
+npm start          # http://127.0.0.1:8080
+npm run check      # does every sender deliver video? (or: npm run check -- zdf arte)
+npm test
+```
+
+## Features
+
+- Guide for 18 public German channels, with search
+- Record single programmes, every episode of a series, or a time span
+- Record programmes **from the beginning after they have started**, as far back as the broadcaster's stream allows
+- Recordings survive stream drop-outs and server restarts, and follow schedule changes in the guide
+- Watch in the browser or download, in original quality (nothing is re-encoded)
+
+## Adding a sender
+
+Add one line to `config/channels.json`. The running server picks it up within seconds.
+
+```json
+{ "id": "mychannel", "name": "My Channel", "source": { "type": "hls", "url": "https://example.org/live.m3u8" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, never change it later |
+| `source.type` | `hls` for `.m3u8` streams, `stream` for any other live input ffmpeg reads (`http`, `rtsp`, `udp`, `rtp`) |
+| `epgId` | Optional: channel id in the XMLTV guide. Without it, the guide is matched by `name` |
+| `rewindMinutes` | Optional: how far back the stream reaches; `npm run check` measures it |
+
+### Many at once, and private channels
+
+RTL, ProSieben and the like have no free official web stream, but a tuner you own can supply them if they are
+unencrypted. Tvheadend, HDHomeRun and FRITZ!Box Cable all offer an M3U playlist, which can be imported whole:
+
+```json
+"playlists": [{ "url": "http://tvheadend.local:9981/playlist", "include": ["RTL", "VOX"] }]
+```
+
+`url` may also be a file. Without `include`, everything is imported. DRM-protected streams are not supported.
+
+Tuners often deliver MPEG-2 video or MP2/AC-3 sound, which browsers can't play. Such recordings are saved as MKV, to
+download and watch in a player like VLC. This path has only been tested against a simulated tuner.
+
+### A new kind of source
+
+Add a file to `src/sources/` with a default export implementing `SourceType` (see `types.ts`; `stream.ts` is a short
+example). It is found automatically, and its `type` can be used in `channels.json` after a restart.
+
+## Settings
+
+`config/settings.json`: port, folders, maximum picture height, minutes recorded before and after a programme, and
+the XMLTV guide URLs. Several guides can be listed.
+
+## Limits
+
+- There is **no login**. It listens on this computer only; don't set `host` to anything else on an untrusted network.
+- Broadcasters black out some films and sports in their livestreams ("Aus rechtlichen Gründen …"). The recording then
+  contains that notice. Only a tuner helps.
+- Some streams only work from within Germany.
+- The guide comes from epgshare01.online, a third party that covers about three days ahead.
+- Expect roughly 1.5 to 2.5 GB per hour. Nothing is deleted automatically.
+- Meant for private use on your own machine. Offering it to others as a service is a different legal matter.
+
+## Layout
+
+```
+config/            senders and settings
+src/sources/       ways to receive video (one file each)
+src/recorder.ts    ffmpeg handling: capture, resume, join
+src/scheduler.ts   what is recorded when, series rules
+src/guide.ts       programme guide storage and matching; xmltv.ts parses it
+src/server.ts      HTTP API; public/ is the web interface
+```
