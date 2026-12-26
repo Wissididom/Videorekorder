@@ -5,10 +5,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ChannelList, Settings } from './config.ts';
 import type { Recording, Rule } from './db.ts';
 import type { ChannelProgramme, Guide } from './guide.ts';
-import { notify, problemMessage } from './notifier.ts';
+import { notify, problemMessage, retryDelay } from './notifier.ts';
 import { finish, record, workDirOf } from './recorder.ts';
 
 const MINUTE = 60_000;
+const GIVE_UP_NOTIFYING_AFTER = 3 * 24 * 60 * MINUTE;
 type StopReason = 'stop' | 'delete' | 'shutdown';
 
 export class UserError extends Error {}
@@ -23,6 +24,8 @@ export class Scheduler {
   #cleanupTimer: NodeJS.Timeout | undefined;
   #notifyTimer: NodeJS.Timeout | undefined;
   #notifying = false;
+  #notifyFailures = 0;
+  #notifyAgainAt = 0;
 
   constructor(db: DatabaseSync, guide: Guide, channels: ChannelList, settings: Settings) {
     this.#db = db;
@@ -98,24 +101,34 @@ export class Scheduler {
 
   #reportProblem(id: number): void {
     if (!this.#settings.notifyUrl) return;
-    this.#db.prepare('UPDATE recordings SET notify = 1 WHERE id = ?').run(id);
+    this.#db.prepare('UPDATE recordings SET notify = ? WHERE id = ?').run(Date.now(), id);
     void this.sendNotifications();
   }
 
-  /** Unsent messages stay marked and are retried: what broke a recording is often the internet connection. */
-  async sendNotifications(): Promise<void> {
-    const url = this.#settings.notifyUrl;
-    if (!url || this.#notifying) return;
+  /**
+   * Unsent messages stay marked and are retried, since what broke a recording is often the internet
+   * connection. The growing pauses avoid pestering a server that refuses them.
+   */
+  async sendNotifications(now = Date.now()): Promise<void> {
+    const { notifyUrl: url, notifyToken: token } = this.#settings;
+    if (!url || this.#notifying || now < this.#notifyAgainAt) return;
     this.#notifying = true;
     try {
-      const next = this.#db.prepare('SELECT * FROM recordings WHERE notify = 1 ORDER BY id LIMIT 1');
+      const next = this.#db.prepare('SELECT * FROM recordings WHERE notify > 0 ORDER BY id LIMIT 1');
       for (let r = next.get(); r; r = next.get()) {
         const recording = r as unknown as Recording;
-        await notify(url, problemMessage(recording));
+        await notify(url, problemMessage(recording), token);
+        this.#notifyFailures = 0;
+        this.#notifyAgainAt = 0;
         this.#db.prepare('UPDATE recordings SET notify = 0 WHERE id = ?').run(recording.id);
       }
     } catch (error) {
-      console.error(`Notification not sent, trying again in a minute: ${(error as Error).message}`);
+      const delay = retryDelay(++this.#notifyFailures);
+      this.#notifyAgainAt = now + delay;
+      const { changes } = this.#db.prepare('UPDATE recordings SET notify = 0 WHERE notify > 0 AND notify < ?')
+        .run(now - GIVE_UP_NOTIFYING_AFTER);
+      console.error(`Notification not sent (${(error as Error).message}), next attempt in ${delay / MINUTE} min`
+        + (changes ? `; gave up on ${changes} after three days` : ''));
     } finally {
       this.#notifying = false;
     }

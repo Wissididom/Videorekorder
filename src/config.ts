@@ -21,6 +21,8 @@ export interface Settings {
   deleteAfterDays?: number;
   /** ntfy topic that is told about failed and incomplete recordings. Missing: no notifications. */
   notifyUrl?: string;
+  /** ntfy access token, only needed for protected topics or if anonymous messages are refused. */
+  notifyToken?: string;
   epg: { refreshHours: number; xmltv: string[] };
 }
 
@@ -32,6 +34,9 @@ export function loadSettings(configDir = resolve(ROOT, 'config')): Settings {
   const days = settings.deleteAfterDays ?? 0;
   if (typeof days !== 'number' || !(days >= 0)) throw new Error('settings: "deleteAfterDays" must be a number, 0 for never');
   if (settings.notifyUrl) validateNotifyUrl(settings.notifyUrl);
+  if (settings.notifyToken !== undefined && !/^[\w-]+$/.test(settings.notifyToken)) {
+    throw new Error('settings: "notifyToken" must be an ntfy access token like tk_...');
+  }
   settings.dataDir = resolve(ROOT, settings.dataDir);
   settings.recordingsDir = resolve(ROOT, settings.recordingsDir);
   return settings;

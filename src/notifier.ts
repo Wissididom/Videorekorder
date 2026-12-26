@@ -10,7 +10,10 @@ export function validateNotifyUrl(url: string): void {
   }
 }
 
-export async function notify(topicUrl: string, message: Message): Promise<void> {
+/** Pause after the given number of failed attempts in a row: 1, 2, 4 … up to 60 minutes. */
+export const retryDelay = (failures: number) => Math.min(60, 2 ** (failures - 1)) * 60_000;
+
+export async function notify(topicUrl: string, message: Message, token?: string): Promise<void> {
   // Published as JSON to the server's root, because HTTP headers can't carry umlauts.
   const url = new URL(topicUrl);
   const slash = url.pathname.lastIndexOf('/');
@@ -18,6 +21,7 @@ export async function notify(topicUrl: string, message: Message): Promise<void> 
   url.pathname = url.pathname.slice(0, slash + 1);
   const response = await fetch(url, {
     method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: JSON.stringify({ topic, title: message.title, message: message.text, tags: ['warning'] }),
     signal: AbortSignal.timeout(15_000),
   });

@@ -24,7 +24,7 @@ export interface Recording {
   rule_id: number | null;
   /** 1 if exempt from automatic deletion. */
   keep: number;
-  /** 1 while a message about a problem still has to be sent. */
+  /** When a problem was found that still has to be reported by push message, otherwise 0. */
   notify: number;
 }
 

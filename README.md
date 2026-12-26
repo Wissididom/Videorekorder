@@ -80,7 +80,11 @@ Get a push message when a recording failed or is incomplete, through the free se
 2. Add the topic to `config/settings.local.json`, which git ignores: `{ "notifyUrl": "https://ntfy.sh/<topic>" }`
 3. `npm run test-notification`, then restart the server.
 
-Without internet, messages are sent once it is back. If the recorder is switched off, you only hear about missed
+If ntfy requires a login for your topic or stops accepting anonymous messages, add an access token from your ntfy account
+as `"notifyToken": "tk_..."`.
+
+Without internet, messages are sent once it is back: attempts are repeated at growing intervals of up to an hour, for three
+days. If the recorder is switched off, you only hear about missed
 recordings once it runs again.
 
 ## Running it on a Raspberry Pi
