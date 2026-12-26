@@ -109,13 +109,8 @@ async function guideView() {
   const now = Date.now();
 
   const track = (...children) => {
-    const element = h('div', { className: 'track' }, ...children);
+    const element = h('div', { className: 'track' }, ...children, h('div', { className: 'now' }));
     element.style.width = `${width}px`;
-    if (now > day && now < to) {
-      const line = h('div', { className: 'now' });
-      line.style.left = `${x(now)}px`;
-      element.append(line);
-    }
     return element;
   };
 
@@ -126,7 +121,7 @@ async function guideView() {
       h('small', { textContent: `${time(p.start)} ${p.subtitle || p.category}` }));
     button.style.left = `${left}px`;
     button.style.width = `${Math.max(4, Math.min(width, x(p.stop)) - left - 2)}px`;
-    button.classList.toggle('past', p.stop < now);
+    button.dataset.stop = p.stop;
     button.classList.toggle('planned', recordingOf(p) != null);
     return button;
   };
@@ -163,10 +158,21 @@ async function guideView() {
       h('button', { textContent: '20:15', onclick: () => scrollTo(primeTime()) }),
       h('button', { textContent: 'Record by time…', onclick: openManual })),
     grid));
+  updateNow();
 
   if (guideView.scroll) grid.scrollTo(...guideView.scroll);
   else scrollTo(now > day && now < to ? now : primeTime());
   grid.onscroll = () => { guideView.scroll = [grid.scrollLeft, grid.scrollTop]; };
+}
+
+/** Moves the line that marks the current time, and fades programmes that have ended. */
+function updateNow() {
+  const now = Date.now();
+  for (const line of document.querySelectorAll('.now')) {
+    line.hidden = now < day || now > day + 24 * HOUR;
+    line.style.left = `${((now - day) / MINUTE) * PX_PER_MINUTE}px`;
+  }
+  for (const show of document.querySelectorAll('.show')) show.classList.toggle('past', Number(show.dataset.stop) < now);
 }
 
 async function openProgramme(p) {
@@ -326,6 +332,9 @@ dialog.onclose = () => dialog.replaceChildren(); // also stops playback
 dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
 addEventListener('hashchange', render);
 render();
+setInterval(updateNow, 10_000);
+// Browsers slow down timers in background tabs, so catch up on return.
+document.addEventListener('visibilitychange', updateNow);
 setInterval(() => {
   const waitingForGuide = !guideUpdated;
   if (!locked && !dialog.open && (waitingForGuide || location.hash === '#recordings')) render();
