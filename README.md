@@ -3,6 +3,10 @@
 A self-hosted personal TV recorder in the spirit of youtv.de: browse the programme guide, click a show, watch or
 download it later. Prototype.
 
+Depending on your use case, [Tvheadend](https://tvheadend.org) may be the better choice: it is far more mature, and made
+for TV tuners, private channels and clients like Kodi. This project aims to be simpler, with the public German web
+streams ready to use and recording from the beginning after a programme has started.
+
 ## Start
 
 Needs Node.js 24 or newer and `ffmpeg`. There is nothing to install or build.

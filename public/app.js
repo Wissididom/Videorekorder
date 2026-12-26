@@ -169,7 +169,13 @@ async function guideView() {
   grid.onscroll = () => { guideView.scroll = [grid.scrollLeft, grid.scrollTop]; };
 }
 
-function openProgramme(p) {
+async function openProgramme(p) {
+  try {
+    recordings = await api('recordings'); // may have started or finished since the page was drawn
+  } catch (error) {
+    if (!locked) toast(`Could not load: ${error.message}`);
+    return;
+  }
   const channel = channelOf(p.channelId);
   const existing = recordingOf(p);
   const now = Date.now();
@@ -189,6 +195,10 @@ function openProgramme(p) {
     p.image && h('img', { src: p.image, alt: '', referrerPolicy: 'no-referrer', onerror() { this.remove(); } }),
     hint && h('p', { className: 'muted', textContent: hint }),
     h('div', { className: 'actions' },
+      existing?.status === 'scheduled' && h('button', { className: 'primary', textContent: 'Cancel recording',
+        onclick: action(() => api(`recordings/${existing.id}`, 'DELETE'), 'Recording cancelled') }),
+      existing?.status === 'recording' && h('button', { textContent: 'Stop and keep',
+        onclick: action(() => api(`recordings/${existing.id}/stop`, 'POST'), 'Recording stopped') }),
       existing && existing.status !== 'failed'
         ? h('a', { className: 'button', href: '#recordings', textContent: 'Go to recording', onclick: () => dialog.close() })
         : recordable && h('button', { className: 'primary', textContent: 'Record',
