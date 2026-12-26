@@ -20,6 +20,7 @@ npm test
 ## Features
 
 - Guide for 17 public German channels, with search
+- Watch any sender live, by clicking its name in the guide
 - Record single programmes, every episode of a series, or a time span
 - Record programmes **from the beginning after they have started**, as far back as the broadcaster's stream allows
 - Recordings survive stream drop-outs and server restarts, and follow schedule changes in the guide
@@ -149,6 +150,7 @@ restart. Several guides can be listed.
 
 - Broadcasters black out some films and sports in their livestreams ("Aus rechtlichen Gründen …"). The recording then
   contains that notice. Only a tuner helps.
+- The live view is a separate connection. With a tuner it may occupy a second one, and MPEG-2 channels can't be shown.
 - Some streams only work from within Germany.
 - The guide comes from epgshare01.online, a third party that covers about three days ahead.
 - Expect roughly 1.5 to 2.5 GB per hour.
@@ -163,6 +165,7 @@ src/sources/       ways to receive video (one file each)
 src/recorder.ts    ffmpeg handling: capture, resume, join
 src/scheduler.ts   what is recorded when, series rules
 src/guide.ts       programme guide storage and matching; xmltv.ts parses it
+src/preview.ts     live view
 src/notifier.ts    push messages
 src/auth.ts        password and sessions
 src/server.ts      HTTP API; public/ is the web interface

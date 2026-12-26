@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Auth } from './auth.ts';
 import { ROOT, type ChannelList, type Settings } from './config.ts';
 import type { Guide } from './guide.ts';
+import { preview, PreviewError } from './preview.ts';
 import { type Scheduler, UserError } from './scheduler.ts';
 
 const STATIC: Record<string, [file: string, type: string]> = {
@@ -85,6 +86,18 @@ export function createApp(channels: ChannelList, guide: Guide, scheduler: Schedu
       return json({});
     }
     if (!auth.isAllowed(request)) return json({ error: 'Please log in' }, 401);
+
+    const live = url.pathname.match(/^\/api\/channels\/([^/]+)\/live$/)?.[1];
+    if (method === 'GET' && live) {
+      const channel = channels.all.find((c) => encodeURIComponent(c.id) === live);
+      if (!channel) return json({ error: 'Unknown channel' }, 404);
+      try {
+        return await preview(channel, channels.sourceType(channel), settings.maxHeight, response);
+      } catch (error) {
+        if (!(error instanceof PreviewError) || response.headersSent) throw error;
+        return json({ error: error.message }, 503);
+      }
+    }
 
     const [, resource, id, action] = url.pathname.match(/^\/api\/(\w+)(?:\/(\d+))?(?:\/(\w+))?$/) ?? [];
     switch (`${method} ${resource}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {

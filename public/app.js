@@ -134,7 +134,10 @@ async function guideView() {
   const grid = h('div', { className: 'grid' },
     h('div', { className: 'row hours' }, h('div', { className: 'name' }), track(hours)),
     channels.map((c) => h('div', { className: 'row' },
-      h('div', { className: 'name', textContent: c.name }),
+      h('button', {
+        className: 'name', textContent: c.name, title: `Watch ${c.name} live`,
+        onclick: () => openLive(c, programmes.get(c.id)?.find((p) => p.start <= Date.now() && p.stop > Date.now())),
+      }),
       track(programmes.has(c.id) ? programmes.get(c.id).map(show) : h('span', {
         className: 'empty muted', textContent: guideUpdated ? 'No guide data. Use “Record by time”.' : 'The guide is being downloaded…',
       })))));
@@ -201,6 +204,7 @@ async function openProgramme(p) {
     p.image && h('img', { src: p.image, alt: '', referrerPolicy: 'no-referrer', onerror() { this.remove(); } }),
     hint && h('p', { className: 'muted', textContent: hint }),
     h('div', { className: 'actions' },
+      p.start <= now && p.stop > now && h('button', { textContent: 'Watch live', onclick: () => openLive(channel, p) }),
       existing?.status === 'scheduled' && h('button', { className: 'primary', textContent: 'Cancel recording',
         onclick: action(() => api(`recordings/${existing.id}`, 'DELETE'), 'Recording cancelled') }),
       existing?.status === 'recording' && h('button', { textContent: 'Stop and keep',
@@ -213,7 +217,40 @@ async function openProgramme(p) {
         onclick: action(() => api('rules', 'POST', { title: p.title, channelId: p.channelId }), `Every “${p.title}” on ${channel.name} will be recorded`) }),
       h('button', { textContent: 'Close', onclick: () => dialog.close() })),
     h('p', { className: 'description', textContent: p.description }));
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
+}
+
+/** Shows what a sender is broadcasting right now; `programme` is what the guide says about it. */
+function openLive(channel, programme) {
+  const problem = h('p', { className: 'status failed', hidden: true });
+  const fail = (text) => { problem.textContent = text; problem.hidden = false; };
+  const url = `/api/channels/${encodeURIComponent(channel.id)}/live`;
+  const video = h('video', { src: url, controls: true, autoplay: true });
+  video.onended = () => fail('The stream was interrupted.');
+  video.onerror = async () => {
+    // The player doesn't say why, so ask the server.
+    const check = new AbortController();
+    const response = await fetch(url, { signal: check.signal }).catch(() => null);
+    fail(response && !response.ok ? (await response.json()).error : 'Your browser can’t play this sender. Recording it may still work.');
+    check.abort();
+  };
+  dialog.className = 'video';
+  dialog.replaceChildren(h('h2', { textContent: `${channel.name} live` }),
+    programme && h('div', { className: 'muted', textContent: `${fullTitle(programme)} · ${time(programme.start)}–${time(programme.stop)}` }),
+    video, problem,
+    h('div', { className: 'actions' },
+      programme && h('button', { textContent: 'Details and recording', onclick: () => { stopVideo(); openProgramme(programme); } }),
+      h('button', { textContent: 'Close', onclick: () => dialog.close() })));
+  if (!dialog.open) dialog.showModal();
+}
+
+/** Removing a player is not enough, it would keep loading in the background. */
+function stopVideo() {
+  const video = dialog.querySelector('video');
+  if (!video) return;
+  video.onerror = null;
+  video.removeAttribute('src');
+  video.load();
 }
 
 /** For channels without guide data. */
@@ -278,6 +315,7 @@ function recordingsView() {
     h('div', { className: 'actions' },
       r.file?.endsWith('.mp4') && h('button', { textContent: 'Play', onclick: () => play(r) }),
       r.file && h('a', { className: 'button', textContent: 'Download', href: `/api/recordings/${r.id}/video?download` }),
+      r.status === 'recording' && channelOf(r.channel_id) && h('button', { textContent: 'Watch live', onclick: () => openLive(channelOf(r.channel_id)) }),
       r.status === 'recording' && h('button', { textContent: 'Stop and keep', onclick: action(() => api(`recordings/${r.id}/stop`, 'POST')) }),
       (r.expires || r.keep === 1) && h('button', { textContent: r.keep ? 'Don’t keep' : 'Keep',
         onclick: action(() => api(`recordings/${r.id}/keep`, 'POST', { keep: !r.keep })) }),
@@ -328,7 +366,10 @@ $('#search').onkeydown = (event) => {
   const text = event.target.value.trim();
   if (event.key === 'Enter' && text) location.hash = `search/${encodeURIComponent(text)}`;
 };
-dialog.onclose = () => dialog.replaceChildren(); // also stops playback
+dialog.onclose = () => {
+  stopVideo();
+  dialog.replaceChildren();
+};
 dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
 addEventListener('hashchange', render);
 render();

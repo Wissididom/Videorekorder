@@ -55,6 +55,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     stopping = true;
     console.log('Shutting down; running recordings continue at the next start');
     app.close();
+    app.closeAllConnections(); // live views never end by themselves
     await scheduler.shutdown();
     process.exit(0);
   });
