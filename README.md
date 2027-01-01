@@ -19,7 +19,7 @@ npm test
 
 ## Features
 
-- Guide for 17 public German channels, with search
+- Guide for 15 public German channels, with search
 - Watch any sender live, by clicking its name in the guide
 - Record single programmes, every episode of a series, or a time span
 - Record programmes **from the beginning after they have started**, as far back as the broadcaster's stream allows
